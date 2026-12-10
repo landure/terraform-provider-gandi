@@ -133,15 +133,15 @@ func resourceGlueRecordReadWithRetry(ctx context.Context, d *schema.ResourceData
 
 	gluerecord, err := client.GetGlueRecord(resDomain, id)
 	if err != nil {
-		return resource.NonRetryableError(fmt.Errorf("error describing instance: %s", err))
+		return resource.RetryableError(fmt.Errorf("waiting for glue record %s in zone %s: %s", id, resDomain, err))
 	}
 
 	if gluerecord.Name == "" {
-		return resource.RetryableError(fmt.Errorf("expected glue record to be created but was not found"))
+		return resource.RetryableError(fmt.Errorf("expected glue record %s in zone %s to be created but was not found", id, resDomain))
 	}
 
 	if diags := resourceGlueRecordRead(ctx, d, meta); diags.HasError() {
-		return resource.NonRetryableError(fmt.Errorf("error reading glue record: %s", diags[0].Summary))
+		return resource.RetryableError(fmt.Errorf("reading glue record %s in zone %s: %s", id, resDomain, diags[0].Summary))
 	}
 	return nil
 }

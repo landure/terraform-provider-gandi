@@ -2,6 +2,7 @@ package gandi
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -43,5 +44,12 @@ func TestResourceSchemas(t *testing.T) {
 	}
 	if err := resourceMailbox().InternalValidate(nil, true); err != nil {
 		t.Fatalf("mailbox schema: %v", err)
+	}
+}
+
+func TestEmailForwardingNotFoundSentinel(t *testing.T) {
+	err := fmt.Errorf("%w: alice@example.com", errEmailForwardingNotFound)
+	if !errors.Is(err, errEmailForwardingNotFound) {
+		t.Fatal("expected sentinel match")
 	}
 }

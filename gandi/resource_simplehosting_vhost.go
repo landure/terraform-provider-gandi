@@ -173,6 +173,9 @@ func resourceSimpleHostingVhostRead(ctx context.Context, d *schema.ResourceData,
 			return diag.FromErr(fmt.Errorf("failed to set application for %s: %w", d.Id(), err))
 		}
 	}
+	if err = d.Set("certificate_id", d.Get("certificate_id").(string)); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set certificate_id for %s: %w", d.Id(), err))
+	}
 	return nil
 }
 
@@ -197,7 +200,7 @@ func resourceSimpleHostingVhostDelete(ctx context.Context, d *schema.ResourceDat
 		diags = append(diags, diag.Diagnostic{
 			Severity: diag.Warning,
 			Summary:  "Failed to delete free certificate",
-			Detail:   err.Error(),
+			Detail:   fmt.Sprintf("%s (certificate_id may be unknown after import/refresh)", err.Error()),
 		})
 	}
 

@@ -2,12 +2,13 @@ package gandi
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"sort"
 	"strings"
 
 	gandiemail "github.com/go-gandi/go-gandi/email"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -81,7 +82,7 @@ func resourceEmailForwardingRead(ctx context.Context, d *schema.ResourceData, me
 
 	response, err := getEmailForwarding(domain, source, client)
 	if err != nil {
-		if isNotFound(err) || strings.Contains(err.Error(), "no forwarding found with source ") {
+		if isNotFound(err) || errors.Is(err, errEmailForwardingNotFound) {
 			d.SetId("")
 			return nil
 		}
@@ -156,6 +157,8 @@ func resourceEmailForwardingImport(ctx context.Context, d *schema.ResourceData, 
 	return []*schema.ResourceData{d}, nil
 }
 
+var errEmailForwardingNotFound = errors.New("email forwarding not found")
+
 func getEmailForwarding(domain string, source string, client *gandiemail.Email) (gandiemail.GetForwardRequest, error) {
 	parameters := gandiemail.GetForwardQueryParameters{
 		Source: source,
@@ -173,5 +176,5 @@ func getEmailForwarding(domain string, source string, client *gandiemail.Email) 
 		}
 	}
 
-	return gandiemail.GetForwardRequest{}, fmt.Errorf("no forwarding found with source %s", source)
+	return gandiemail.GetForwardRequest{}, fmt.Errorf("%w: %s@%s", errEmailForwardingNotFound, source, domain)
 }

@@ -32,7 +32,10 @@ func dataSourceLiveDNSDomainNSRead(ctx context.Context, d *schema.ResourceData, 
 	name := d.Get("name").(string)
 	ns, err := client.GetDomainNS(name)
 	if err != nil {
-		ns = []string{}
+		if isNotFound(err) {
+			return diag.Errorf("livedns domain %q not found", name)
+		}
+		return diag.FromErr(fmt.Errorf("failed to fetch nameservers for %s: %w", name, err))
 	}
 
 	d.SetId(name)
