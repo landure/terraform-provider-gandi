@@ -3,9 +3,8 @@ package gandi
 import (
 	"context"
 	"fmt"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 
-	"github.com/go-gandi/go-gandi/types"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -34,13 +33,10 @@ func dataSourceDomainRead(ctx context.Context, d *schema.ResourceData, meta inte
 	name := d.Get("name").(string)
 
 	found, err := client.GetDomain(name)
-
 	if err != nil {
-		requestError, ok := err.(*types.RequestError)
-		if ok && requestError.StatusCode == 404 {
-			return diag.FromErr(fmt.Errorf("unknown domain '%s': %w", name, err))
+		if isNotFound(err) {
+			return diag.Errorf("domain %q not found", name)
 		}
-
 		return diag.FromErr(fmt.Errorf("failed to retrieve domain '%s' data: %w", name, err))
 	}
 

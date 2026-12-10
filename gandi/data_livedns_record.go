@@ -3,10 +3,9 @@ package gandi
 import (
 	"context"
 	"fmt"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"time"
 
-	"github.com/go-gandi/go-gandi/types"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -58,15 +57,10 @@ func dataSourceLiveDNSRecordRead(ctx context.Context, d *schema.ResourceData, me
 	recordType := d.Get("type").(string)
 
 	record, err := client.GetDomainRecordByNameAndType(zone, name, recordType)
-
 	if err != nil {
-		requestError, ok := err.(*types.RequestError)
-		if ok && requestError.StatusCode == 404 {
-			return diag.FromErr(fmt.Errorf(
-				"unknown '%s' '%s' record on domain '%s': %w",
-				recordType, name, zone, err))
+		if isNotFound(err) {
+			return diag.Errorf("record %q (%s) not found in zone %q", name, recordType, zone)
 		}
-
 		return diag.FromErr(fmt.Errorf(
 			"failed to fetch '%s' '%s' record on domain '%s': %w",
 			recordType, name, zone, err))

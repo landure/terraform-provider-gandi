@@ -33,6 +33,9 @@ func dataSourceMailboxRead(ctx context.Context, d *schema.ResourceData, meta int
 
 	found, err := client.GetMailbox(domain, id)
 	if err != nil {
+		if isNotFound(err) {
+			return diag.Errorf("mailbox %q not found in domain %q", id, domain)
+		}
 		return diag.FromErr(err)
 	}
 

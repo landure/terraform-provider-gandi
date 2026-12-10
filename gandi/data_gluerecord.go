@@ -38,7 +38,10 @@ func dataSourceGlueRecordRead(ctx context.Context, d *schema.ResourceData, meta 
 	name := d.Get("name").(string)
 	found, err := client.GetGlueRecord(zone, name)
 	if err != nil {
-		return diag.FromErr(fmt.Errorf("unknown domain '%s': %w", name, err))
+		if isNotFound(err) {
+			return diag.Errorf("glue record %q not found in zone %q", name, zone)
+		}
+		return diag.FromErr(fmt.Errorf("failed to retrieve glue record '%s' in zone '%s': %w", name, zone, err))
 	}
 	d.SetId(found.Name)
 	if err = d.Set("ips", found.IPs); err != nil {

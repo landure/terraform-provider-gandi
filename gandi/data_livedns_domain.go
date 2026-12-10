@@ -26,7 +26,10 @@ func dataSourceLiveDNSDomainRead(ctx context.Context, d *schema.ResourceData, me
 	name := d.Get("name").(string)
 	found, err := client.GetDomain(name)
 	if err != nil {
-		return diag.FromErr(fmt.Errorf("unknown domain '%s': %w", name, err))
+		if isNotFound(err) {
+			return diag.Errorf("livedns domain %q not found", name)
+		}
+		return diag.FromErr(fmt.Errorf("failed to retrieve livedns domain '%s': %w", name, err))
 	}
 	d.SetId(found.FQDN)
 	if err = d.Set("name", found.FQDN); err != nil {
