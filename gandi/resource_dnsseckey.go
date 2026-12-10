@@ -98,6 +98,10 @@ func resourceDNSSECKeyRead(ctx context.Context, d *schema.ResourceData, meta int
 
 	keys, err := client.ListDNSSECKeys(resDomain)
 	if err != nil {
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(err)
 	}
 
@@ -111,7 +115,8 @@ func resourceDNSSECKeyRead(ctx context.Context, d *schema.ResourceData, meta int
 		}
 	}
 	if !matchedKey {
-		return diag.FromErr(fmt.Errorf("cannot find DNSSEC key %s for domain %s", id, resDomain))
+		d.SetId("")
+		return nil
 	}
 
 	if err = d.Set("algorithm", found.Algorithm); err != nil {

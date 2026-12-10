@@ -190,6 +190,10 @@ func resourceDomainWebRedirectionDelete(ctx context.Context, d *schema.ResourceD
 	hostname := d.Id()
 
 	if err := client.DeleteWebRedirection(domainname, hostname); err != nil {
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(fmt.Errorf("failed to delete web redirection for %s: %w", d.Id(), err))
 	}
 

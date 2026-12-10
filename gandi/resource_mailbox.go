@@ -118,6 +118,10 @@ func resourceMailboxRead(ctx context.Context, d *schema.ResourceData, meta inter
 
 	found, err := client.GetMailbox(domain, d.Id())
 	if err != nil {
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(err)
 	}
 
@@ -172,6 +176,10 @@ func resourceMailboxDelete(ctx context.Context, d *schema.ResourceData, meta int
 	domain := d.Get("domain").(string)
 
 	if err := client.DeleteEmail(domain, d.Id()); err != nil {
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(err)
 	}
 

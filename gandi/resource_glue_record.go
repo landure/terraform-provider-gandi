@@ -96,11 +96,16 @@ func resourceGlueRecordRead(ctx context.Context, d *schema.ResourceData, meta in
 	id := d.Id()
 	found, err := client.GetGlueRecord(resDomain, id)
 	if err != nil {
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(err)
 	}
 
 	if found.Name == "" {
-		return diag.FromErr(fmt.Errorf("cannot find Glue Record %s for zone %s", id, resDomain))
+		d.SetId("")
+		return nil
 	}
 
 	if err = d.Set("name", found.Name); err != nil {
@@ -168,5 +173,13 @@ func resourceGlueRecordDelete(ctx context.Context, d *schema.ResourceData, meta 
 
 	id := d.Id()
 
-	return diag.FromErr(client.DeleteGlueRecord(resDomain, id))
+	if err := client.DeleteGlueRecord(resDomain, id); err != nil {
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
+		return diag.FromErr(err)
+	}
+	d.SetId("")
+	return nil
 }

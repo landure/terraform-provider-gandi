@@ -158,8 +158,11 @@ func resourceSimpleHostingVhostRead(ctx context.Context, d *schema.ResourceData,
 	instanceId := d.Get("instance_id").(string)
 	fqdn := d.Get("fqdn").(string)
 	found, err := client.GetVhost(instanceId, fqdn)
-
 	if err != nil {
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(fmt.Errorf("unknown simplehosting vhost '%s' of instance '%s': %w", instanceId, fqdn, err))
 	}
 
@@ -181,6 +184,10 @@ func resourceSimpleHostingVhostDelete(ctx context.Context, d *schema.ResourceDat
 	fqdn := d.Get("fqdn").(string)
 	_, err := client.DeleteVhost(instanceId, fqdn)
 	if err != nil {
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(err)
 	}
 

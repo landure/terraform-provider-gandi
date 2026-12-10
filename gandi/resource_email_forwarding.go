@@ -81,6 +81,10 @@ func resourceEmailForwardingRead(ctx context.Context, d *schema.ResourceData, me
 
 	response, err := getEmailForwarding(domain, source, client)
 	if err != nil {
+		if isNotFound(err) || strings.Contains(err.Error(), "no forwarding found with source ") {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(err)
 	}
 
@@ -123,8 +127,13 @@ func resourceEmailForwardingDelete(ctx context.Context, d *schema.ResourceData, 
 	}
 
 	if err := client.DeleteForward(domain, source); err != nil {
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(err)
 	}
+	d.SetId("")
 	return nil
 }
 

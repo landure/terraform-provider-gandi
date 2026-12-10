@@ -59,8 +59,11 @@ func resourceSimpleHostingInstanceRead(ctx context.Context, d *schema.ResourceDa
 	client := meta.(*clients).SimpleHosting
 	id := d.Id()
 	found, err := client.GetInstance(id)
-
 	if err != nil {
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(fmt.Errorf("unknown simplehosting instance '%s': %w", id, err))
 	}
 	d.SetId(found.ID)
@@ -126,6 +129,10 @@ func resourceSimpleHostingInstanceDelete(ctx context.Context, d *schema.Resource
 	instanceId := d.Id()
 	_, err := client.DeleteInstance(instanceId)
 	if err != nil {
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(err)
 	}
 
