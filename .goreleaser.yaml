@@ -1,3 +1,4 @@
+version: 2
 project_name: terraform-provider-gandi
 
 before:
@@ -32,7 +33,7 @@ builds:
     binary: "{{ .ProjectName }}_v{{ .Version }}"
 
 archives:
-  - format: zip
+  - formats: ["zip"]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
 
 checksum:
@@ -51,4 +52,4 @@ signs:
       - "${artifact}"
 
 changelog:
-  skip: true
+  disable: true
