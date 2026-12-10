@@ -1,0 +1,5 @@
+#:schema https://docs.cocogitto.io/cog-schema.json
+
+[commit_types]
+chore = { changelog_title = "", omit_from_changelog = true }
+ci = { changelog_title = "", omit_from_changelog = true }

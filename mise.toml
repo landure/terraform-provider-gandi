@@ -1,0 +1,75 @@
+#:schema https://mise.jdx.dev/schema/mise.json
+
+[env]
+GANDI_PERSONAL_ACCESS_TOKEN = { required = "Set a Gandi personal access token (GANDI_PERSONAL_ACCESS_TOKEN)" }
+
+[tools]
+go = "latest"
+"go:github.com/kisielk/errcheck" = "latest"
+prek = { version = "latest", postinstall = "prek install" }
+staticcheck = "latest"
+taplo = "latest"
+
+[settings]
+minimum_release_age = "7d"
+verbose = false
+
+[settings.aqua]
+cosign = true
+github_attestations = true
+slsa = true
+
+[tasks.build]
+description = "Build the provider"
+run = "go build -o terraform-provider-gandi"
+
+[tasks.test]
+description = "Run unit tests"
+run = "go test ./..."
+
+[tasks.testacc]
+description = "Run acceptance tests"
+run = "TF_ACC=1 go test ./... -v -timeout 120m"
+
+[tasks.vet]
+description = "Run go vet"
+run = "go vet ./..."
+
+[tasks.format]
+description = "Format Go files"
+run = "gofmt -w $(find . -name '*.go' | grep -v vendor)"
+
+[tasks.fmtcheck]
+description = "Check Go formatting"
+run = "scripts/gofmtcheck.sh"
+
+[tasks.errcheck]
+description = "Check for unchecked errors"
+run = "scripts/errcheck.sh"
+
+[tasks.lint]
+description = "Run pre-commit hooks on all files"
+run = "prek run --all-files"
+
+[tasks.tidy]
+description = "Tidy Go modules"
+run = "go mod tidy"
+
+[tasks.install]
+description = "Install provider to local Terraform plugin dir"
+depends = ["build"]
+run = """
+VERSION="${VERSION:-2.0.1}"
+PLATFORM="$(go env GOOS)_$(go env GOARCH)"
+DEST="$HOME/.terraform.d/plugins/registry.terraform.io/go-gandi/gandi/${VERSION}/${PLATFORM}"
+install -d "$DEST"
+install -m 755 terraform-provider-gandi "$DEST/"
+"""
+
+[tasks.cibuild]
+description = "Vet then build"
+run = ["go vet ./...", "go build -o terraform-provider-gandi"]
+
+[tasks.default]
+description = "Format check then build"
+run = ["scripts/gofmtcheck.sh", "go build -o terraform-provider-gandi"]

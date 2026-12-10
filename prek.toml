@@ -1,0 +1,90 @@
+#:schema https://www.schemastore.org/prek.json
+
+default_install_hook_types = ["pre-commit", "pre-push", "commit-msg"]
+
+[[repos]]
+repo = "https://github.com/betterleaks/betterleaks"
+rev = "39d5bdcf34db54e944facac5cf6e8b03db5e2b99"    # frozen: v1.10.1
+hooks = [{ id = "betterleaks" }]
+
+[[repos]]
+repo = "https://github.com/rvben/rumdl-pre-commit"
+rev = "10e90d8bc9f1e08f45b243a79d7340e6d8df4020" # frozen: v0.3.11
+hooks = [
+  { id = "rumdl", args = [
+    "--fix",
+  ], exclude = { glob = [
+    ".agents/skills/**",
+    "docs/**",
+  ] } },
+  { id = "rumdl-fmt", exclude = { glob = [
+    ".agents/skills/**",
+    "docs/**",
+  ] } },
+]
+
+[[repos]]
+repo = "https://github.com/pre-commit/pre-commit-hooks"
+rev = "3e8a8703264a2f4a69428a0aa4dcb512790b2c8c" # v6.0.0
+hooks = [
+  { id = "check-yaml" },
+  # docs/ is generated (terraform-plugin-docs)
+  { id = "end-of-file-fixer", exclude = "^docs/" },
+  { id = "trailing-whitespace", exclude = "^docs/" },
+  { id = "check-merge-conflict" },
+]
+
+[[repos]]
+repo = "https://github.com/koalaman/shellcheck-precommit"
+rev = "fa7775332effdcc0cc63c567b64307237ac8f875"          # v0.12.0
+hooks = [{ id = "shellcheck" }]
+
+[[repos]]
+repo = "https://github.com/scop/pre-commit-shfmt"
+rev = "f610ff2b04f2e83e576ee003a985cff981e338fe"             # v3.15.0-1
+hooks = [{ id = "shfmt", args = ["--write", "--simplify"] }]
+
+[[repos]]
+repo = "https://github.com/tekwizely/pre-commit-golang"
+rev = "f298c082154b2cb239fac06a4f452368e66e66dd"                       # v1.0.0-rc.4
+hooks = [{ id = "go-fmt" }, { id = "go-vet" }, { id = "go-mod-tidy" }]
+
+[[repos]]
+repo = "https://github.com/golangci/golangci-lint"
+rev = "4142a21e995c290ebc506d2009f7d12be660f01d"   # v2.16.0
+hooks = [{ id = "golangci-lint" }]
+
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+args = ["--file"]
+entry = "cog verify"
+id = "cog"
+name = "cocogitto verify (conventional commits)"
+pass_filenames = true
+require_serial = false
+stages = ["commit-msg"]
+language = "system"
+
+[[repos.hooks]]
+entry = "taplo lint"
+id = "taplo-lint"
+name = "taplo lint"
+pass_filenames = true
+require_serial = false
+stages = ["pre-commit"]
+types = ["toml"]
+language = "system"
+exclude = '^\.agents/skills'
+
+[[repos.hooks]]
+entry = "taplo fmt"
+id = "taplo-fmt"
+name = "taplo fmt"
+pass_filenames = true
+require_serial = false
+stages = ["pre-commit"]
+types = ["toml"]
+language = "system"
+exclude = '^\.agents/skills'

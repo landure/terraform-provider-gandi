@@ -1,0 +1,27 @@
+# :schema https://raw.githubusercontent.com/rvben/rumdl/refs/heads/main/rumdl.schema.json
+
+[global]
+line-length = 80
+exclude = [".git", ".agents/skills"]
+
+[no-inline-html]
+allowed-elements = ["a", "img"]
+
+# [MD013]
+[line-length]
+strict = true
+reflow = true
+reflow-mode = "semantic-line-breaks"
+code-blocks = false
+
+[code-block-style]
+style = "fenced"
+
+[code-fence-style]
+style = "backtick"
+
+[ol-prefix]
+style = "ordered"
+
+[ul-style]
+style = "dash"
