@@ -10,7 +10,7 @@ import (
 func isNotFound(err error) bool {
 	var reqErr *types.RequestError
 	if errors.As(err, &reqErr) {
-		return reqErr.StatusCode == http.StatusNotFound
+		return reqErr.StatusCode == http.StatusNotFound || reqErr.StatusCode == http.StatusGone
 	}
 	return false
 }

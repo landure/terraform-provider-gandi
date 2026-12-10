@@ -26,10 +26,22 @@ func TestIsNotFound(t *testing.T) {
 	if !isNotFound(&types.RequestError{StatusCode: http.StatusNotFound, Err: errors.New("x")}) {
 		t.Fatal("expected not found")
 	}
+	if !isNotFound(&types.RequestError{StatusCode: http.StatusGone, Err: errors.New("x")}) {
+		t.Fatal("expected gone")
+	}
 	if isNotFound(&types.RequestError{StatusCode: http.StatusBadRequest, Err: errors.New("x")}) {
 		t.Fatal("did not expect not found")
 	}
 	if isNotFound(errors.New("other")) {
 		t.Fatal("did not expect not found")
+	}
+}
+
+func TestResourceSchemas(t *testing.T) {
+	if err := resourceSimpleHostingVhost().InternalValidate(nil, true); err != nil {
+		t.Fatalf("vhost schema: %v", err)
+	}
+	if err := resourceMailbox().InternalValidate(nil, true); err != nil {
+		t.Fatalf("mailbox schema: %v", err)
 	}
 }

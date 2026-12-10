@@ -259,10 +259,8 @@ func resourceDomainRead(ctx context.Context, d *schema.ResourceData, meta interf
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	if len(tags) != 0 {
-		if err = d.Set("tags", response.Tags); err != nil {
-			return diag.FromErr(fmt.Errorf("failed to set tags for %s: %w", d.Id(), err))
-		}
+	if err = d.Set("tags", tags); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set tags for %s: %w", d.Id(), err))
 	}
 
 	return nil

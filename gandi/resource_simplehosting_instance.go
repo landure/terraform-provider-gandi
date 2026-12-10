@@ -111,7 +111,7 @@ func resourceSimpleHostingInstanceCreate(ctx context.Context, d *schema.Resource
 		client := meta.(*clients).SimpleHosting
 		instance, err := client.GetInstance(instanceId)
 		if err != nil {
-			return resource.NonRetryableError(fmt.Errorf("error getting instance %s: %s", instanceId, err))
+			return resource.RetryableError(fmt.Errorf("error getting instance %s: %s", instanceId, err))
 		}
 		if instance.Status != "active" {
 			return resource.RetryableError(fmt.Errorf("expected instance %s to be active but was in state %s", instanceId, instance.Status))

@@ -110,13 +110,11 @@ func resourceSimpleHostingVhostCreate(ctx context.Context, d *schema.ResourceDat
 
 	err = resource.RetryContext(ctx, d.Timeout(schema.TimeoutCreate), func() *resource.RetryError {
 		instance, err := client.GetVhost(instanceId, fqdn)
-
 		if err != nil {
-			return resource.NonRetryableError(fmt.Errorf("error getting vhost %s of instance %s: %w", instanceId, fqdn, err))
+			return resource.RetryableError(fmt.Errorf("error getting vhost %s of instance %s: %s", fqdn, instanceId, err))
 		}
-
 		if instance.Status != "active" {
-			return resource.RetryableError(fmt.Errorf("expected vhost %s of instance %s to be active but was in state %s", instanceId, fqdn, instance.Status))
+			return resource.RetryableError(fmt.Errorf("expected vhost %s of instance %s to be active but was in state %s", fqdn, instanceId, instance.Status))
 		}
 		return nil
 	})
