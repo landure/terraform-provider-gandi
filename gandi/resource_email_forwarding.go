@@ -36,15 +36,21 @@ func resourceEmailForwarding() *schema.Resource {
 	}
 }
 
-func splitID(id string) (source, domain string) {
+func splitID(id string) (source, domain string, err error) {
 	parts := strings.SplitN(id, "@", 2)
-	return parts[0], parts[1]
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return "", "", fmt.Errorf("invalid id %q: expected source@domain", id)
+	}
+	return parts[0], parts[1], nil
 }
 
 func resourceEmailForwardingCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Email
 	source := d.Get("source").(string)
-	email, domain := splitID(source)
+	email, domain, err := splitID(source)
+	if err != nil {
+		return diag.FromErr(err)
+	}
 
 	var destinations []string
 	for _, i := range d.Get("destinations").([]interface{}) {
@@ -68,7 +74,10 @@ func resourceEmailForwardingCreate(ctx context.Context, d *schema.ResourceData, 
 
 func resourceEmailForwardingRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Email
-	source, domain := splitID(d.Id())
+	source, domain, err := splitID(d.Id())
+	if err != nil {
+		return diag.FromErr(err)
+	}
 
 	response, err := getEmailForwarding(domain, source, client)
 	if err != nil {
@@ -86,7 +95,10 @@ func resourceEmailForwardingRead(ctx context.Context, d *schema.ResourceData, me
 
 func resourceEmailForwardingUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Email
-	source, domain := splitID(d.Id())
+	source, domain, err := splitID(d.Id())
+	if err != nil {
+		return diag.FromErr(err)
+	}
 
 	var destinations []string
 	for _, i := range d.Get("destinations").([]interface{}) {
@@ -105,7 +117,10 @@ func resourceEmailForwardingUpdate(ctx context.Context, d *schema.ResourceData, 
 
 func resourceEmailForwardingDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Email
-	source, domain := splitID(d.Id())
+	source, domain, err := splitID(d.Id())
+	if err != nil {
+		return diag.FromErr(err)
+	}
 
 	if err := client.DeleteForward(domain, source); err != nil {
 		return diag.FromErr(err)
@@ -115,7 +130,10 @@ func resourceEmailForwardingDelete(ctx context.Context, d *schema.ResourceData, 
 
 func resourceEmailForwardingImport(ctx context.Context, d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
 	client := meta.(*clients).Email
-	source, domain := splitID(d.Id())
+	source, domain, err := splitID(d.Id())
+	if err != nil {
+		return nil, err
+	}
 
 	response, err := getEmailForwarding(domain, source, client)
 	if err != nil {

@@ -63,7 +63,10 @@ func resourceNameserversRead(ctx context.Context, d *schema.ResourceData, meta i
 	domain := d.Id()
 	nameservers, err := client.GetNameServers(domain)
 	if err != nil {
-		d.SetId("")
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(err)
 	}
 	if err = d.Set("domain", domain); err != nil {

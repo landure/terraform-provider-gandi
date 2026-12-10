@@ -50,7 +50,6 @@ func resourceSimpleHostingVhost() *schema.Resource {
 				Description: "The name of an application to install ('grav', 'matomo', 'nextcloud', 'prestashop', 'wordpress')",
 				ForceNew:    true,
 				Optional:    true,
-				Default:     true,
 			},
 		},
 		Timeouts: &schema.ResourceTimeout{Default: schema.DefaultTimeout(5 * time.Minute)},
@@ -185,19 +184,30 @@ func resourceSimpleHostingVhostDelete(ctx context.Context, d *schema.ResourceDat
 		return diag.FromErr(err)
 	}
 
-	// Note it is plan to let the SimpleHosting API manage the
-	// certificate. For now, we try to delete it but don't care
-	// about potential error.
-	_ = freeCertificateDelete(d, meta)
+	// Note it is planned to let the SimpleHosting API manage the
+	// certificate. For now, we try to delete it but do not block
+	// vhost deletion on certificate cleanup errors.
+	var diags diag.Diagnostics
+	if err := freeCertificateDelete(d, meta); err != nil {
+		diags = append(diags, diag.Diagnostic{
+			Severity: diag.Warning,
+			Summary:  "Failed to delete free certificate",
+			Detail:   err.Error(),
+		})
+	}
 
-	return diag.FromErr(resource.RetryContext(ctx, d.Timeout(schema.TimeoutDelete), func() *resource.RetryError {
+	err = resource.RetryContext(ctx, d.Timeout(schema.TimeoutDelete), func() *resource.RetryError {
 		_, err := client.GetVhost(instanceId, fqdn)
 		if err != nil {
-			return nil
+			if isNotFound(err) {
+				return nil
+			}
+			return resource.RetryableError(fmt.Errorf("error checking deletion of vhost %s on instance %s: %s", fqdn, instanceId, err))
 		}
-		// We should check the return code is 404 but this is
-		// currently not provided by the go-gandi client
-		// library
 		return resource.RetryableError(fmt.Errorf("vhost %s of instance %s has not been deleted yet", fqdn, instanceId))
-	}))
+	})
+	if err != nil {
+		diags = append(diags, diag.FromErr(err)...)
+	}
+	return diags
 }

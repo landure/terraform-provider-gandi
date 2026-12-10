@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-gandi/go-gandi/email"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -42,6 +43,21 @@ func resourceMailbox() *schema.Resource {
 				Optional:    true,
 				Description: "Aliases for email",
 			},
+			"address": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "Mailbox address",
+			},
+			"href": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "Mailbox href",
+			},
+			"quota_used": {
+				Type:        schema.TypeInt,
+				Computed:    true,
+				Description: "Mailbox quota usage",
+			},
 		},
 		CreateContext: resourceMailboxCreate,
 		DeleteContext: resourceMailboxDelete,
@@ -75,19 +91,22 @@ func resourceMailboxCreate(ctx context.Context, d *schema.ResourceData, meta int
 		return diag.FromErr(err)
 	}
 
-	// Sent, got 202 response. What's now?
-	time.Sleep(2 * time.Second)
-
-	boxes, err := client.ListMailboxes(domain)
+	// Mailbox creation is async; poll until the mailbox appears.
+	err := resource.RetryContext(ctx, 2*time.Minute, func() *resource.RetryError {
+		boxes, err := client.ListMailboxes(domain)
+		if err != nil {
+			return resource.RetryableError(fmt.Errorf("listing mailboxes for %s: %w", domain, err))
+		}
+		for _, b := range boxes {
+			if b.Login == login {
+				d.SetId(b.ID)
+				return nil
+			}
+		}
+		return resource.RetryableError(fmt.Errorf("mailbox %s@%s not found yet", login, domain))
+	})
 	if err != nil {
 		return diag.FromErr(err)
-	}
-
-	for _, b := range boxes {
-		if b.Login == login {
-			d.SetId(b.ID)
-			break
-		}
 	}
 
 	return resourceMailboxRead(ctx, d, meta)

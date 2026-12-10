@@ -68,7 +68,10 @@ func resourceLiveDNSDomainRead(ctx context.Context, d *schema.ResourceData, meta
 	client := meta.(*clients).LiveDNS
 	zone, err := client.GetDomain(d.Id())
 	if err != nil {
-		d.SetId("")
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(err)
 	}
 	d.SetId(zone.FQDN)
@@ -95,6 +98,5 @@ func resourceLiveDNSDomainUpdate(ctx context.Context, d *schema.ResourceData, me
 }
 
 func resourceLiveDNSDomainDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	d.SetId("")
-	return nil
+	return diag.Errorf("deleting gandi_livedns_domain is not supported by this provider; remove it from state with `terraform state rm` if you no longer want to manage it")
 }

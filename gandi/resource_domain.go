@@ -206,7 +206,10 @@ func resourceDomainRead(ctx context.Context, d *schema.ResourceData, meta interf
 	fqdn := d.Id()
 	response, err := client.GetDomain(fqdn)
 	if err != nil {
-		d.SetId("")
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(err)
 	}
 	d.SetId(response.FQDN)
@@ -219,7 +222,6 @@ func resourceDomainRead(ctx context.Context, d *schema.ResourceData, meta interf
 	// the user should not have to care about them.
 	livedns, err := client.GetLiveDNS(fqdn)
 	if err != nil {
-		d.SetId("")
 		return diag.FromErr(err)
 	}
 	if livedns.Current != "livedns" {
@@ -255,7 +257,6 @@ func resourceDomainRead(ctx context.Context, d *schema.ResourceData, meta interf
 
 	tags, err := client.GetTags(fqdn)
 	if err != nil {
-		d.SetId("")
 		return diag.FromErr(err)
 	}
 	if len(tags) != 0 {
@@ -323,8 +324,7 @@ func resourceDomainUpdate(ctx context.Context, d *schema.ResourceData, meta inte
 	return resourceDomainRead(ctx, d, meta)
 }
 
-// The Gandi API doesn't presently support deleting domains
+// The Gandi API doesn't presently support deleting domains.
 func resourceDomainDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	d.SetId("")
-	return nil
+	return diag.Errorf("deleting gandi_domain is not supported by the Gandi API; remove it from state with `terraform state rm` if you no longer want to manage it")
 }

@@ -132,7 +132,10 @@ func resourceSimpleHostingInstanceDelete(ctx context.Context, d *schema.Resource
 	return diag.FromErr(resource.RetryContext(ctx, d.Timeout(schema.TimeoutDelete), func() *resource.RetryError {
 		_, err := client.GetInstance(instanceId)
 		if err != nil {
-			return nil
+			if isNotFound(err) {
+				return nil
+			}
+			return resource.RetryableError(fmt.Errorf("error checking deletion of instance %s: %s", instanceId, err))
 		}
 		return resource.RetryableError(fmt.Errorf("instance %s has not been deleted yet", instanceId))
 	}))

@@ -129,7 +129,10 @@ func resourceDomainWebRedirectionRead(ctx context.Context, d *schema.ResourceDat
 
 	response, err := client.GetWebRedirection(domainname, hostname)
 	if err != nil {
-		d.SetId("")
+		if isNotFound(err) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(fmt.Errorf("failed to get web redirection data for %s: %w", hostname, err))
 	}
 
