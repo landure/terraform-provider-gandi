@@ -1,0 +1,8 @@
+#:schema https://www.schemastore.org/gitleaks.json
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Vendored third-party agent skills (contain example secrets in docs)"
+paths = ['''\.agents/skills/''']
