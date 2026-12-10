@@ -108,10 +108,10 @@ func resourceSimpleHostingInstanceCreate(ctx context.Context, d *schema.Resource
 		client := meta.(*clients).SimpleHosting
 		instance, err := client.GetInstance(instanceId)
 		if err != nil {
-			return resource.NonRetryableError(fmt.Errorf("Error getting instance %s: %s", instanceId, err))
+			return resource.NonRetryableError(fmt.Errorf("error getting instance %s: %s", instanceId, err))
 		}
 		if instance.Status != "active" {
-			return resource.RetryableError(fmt.Errorf("Expected instance %s to be active but was in state %s", instanceId, instance.Status))
+			return resource.RetryableError(fmt.Errorf("expected instance %s to be active but was in state %s", instanceId, instance.Status))
 		}
 		return nil
 	})
@@ -134,6 +134,6 @@ func resourceSimpleHostingInstanceDelete(ctx context.Context, d *schema.Resource
 		if err != nil {
 			return nil
 		}
-		return resource.RetryableError(fmt.Errorf("The instance %s have not been deleted yet", instanceId))
+		return resource.RetryableError(fmt.Errorf("instance %s has not been deleted yet", instanceId))
 	}))
 }

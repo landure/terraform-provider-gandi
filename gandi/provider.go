@@ -98,7 +98,7 @@ func getGandiClients(_ context.Context, d *schema.ResourceData) (interface{}, di
 	timeoutSeconds := d.Get("timeout").(int)
 	cfg := config.Config{
 		APIURL:              d.Get("url").(string),
-		APIKey:              d.Get("key").(string),
+		APIKey:              d.Get("key").(string), //nolint:staticcheck // SA1019: keep backward compat with deprecated key
 		PersonalAccessToken: d.Get("personal_access_token").(string),
 		SharingID:           d.Get("sharing_id").(string),
 		DryRun:              d.Get("dry_run").(bool),

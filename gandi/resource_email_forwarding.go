@@ -31,7 +31,7 @@ func resourceEmailForwarding() *schema.Resource {
 		ReadContext:   resourceEmailForwardingRead,
 		UpdateContext: resourceEmailForwardingUpdate,
 		Importer: &schema.ResourceImporter{
-			State: resourceEmailForwardingImport,
+			StateContext: resourceEmailForwardingImport,
 		},
 	}
 }
@@ -113,7 +113,7 @@ func resourceEmailForwardingDelete(ctx context.Context, d *schema.ResourceData, 
 	return nil
 }
 
-func resourceEmailForwardingImport(d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
+func resourceEmailForwardingImport(ctx context.Context, d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
 	client := meta.(*clients).Email
 	source, domain := splitID(d.Id())
 

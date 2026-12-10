@@ -113,10 +113,10 @@ func retryableGetNameServers(client *domain.Domain, domain string, nameservers [
 	nameserversFromApi, err := client.GetNameServers(domain)
 	if err != nil {
 		return resource.NonRetryableError(
-			fmt.Errorf("Error getting nameservers of domain %s: %s", domain, err))
+			fmt.Errorf("error getting nameservers of domain %s: %s", domain, err))
 	}
 	if !reflect.DeepEqual(nameserversFromApi, nameservers) {
-		return resource.RetryableError(fmt.Errorf("Nameservers on domain %s have not been applied yet", domain))
+		return resource.RetryableError(fmt.Errorf("nameservers on domain %s have not been applied yet", domain))
 	}
 	return nil
 }

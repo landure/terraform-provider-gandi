@@ -113,11 +113,11 @@ func resourceSimpleHostingVhostCreate(ctx context.Context, d *schema.ResourceDat
 		instance, err := client.GetVhost(instanceId, fqdn)
 
 		if err != nil {
-			return resource.NonRetryableError(fmt.Errorf("Error getting vhost %s of instance %s: %w", instanceId, fqdn, err))
+			return resource.NonRetryableError(fmt.Errorf("error getting vhost %s of instance %s: %w", instanceId, fqdn, err))
 		}
 
 		if instance.Status != "active" {
-			return resource.RetryableError(fmt.Errorf("Expected vhost %s of instance %s to be active but was in state %s", instanceId, fqdn, instance.Status))
+			return resource.RetryableError(fmt.Errorf("expected vhost %s of instance %s to be active but was in state %s", instanceId, fqdn, instance.Status))
 		}
 		return nil
 	})
@@ -198,6 +198,6 @@ func resourceSimpleHostingVhostDelete(ctx context.Context, d *schema.ResourceDat
 		// We should check the return code is 404 but this is
 		// currently not provided by the go-gandi client
 		// library
-		return resource.RetryableError(fmt.Errorf("The vhost %s of instance %s have not been deleted yet", fqdn, instanceId))
+		return resource.RetryableError(fmt.Errorf("vhost %s of instance %s has not been deleted yet", fqdn, instanceId))
 	}))
 }

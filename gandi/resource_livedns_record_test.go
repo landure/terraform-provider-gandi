@@ -43,7 +43,7 @@ func deleteRecord() {
 	config := config.Config{
 		APIURL:              os.Getenv("GANDI_URL"),
 		PersonalAccessToken: os.Getenv("GANDI_PERSONAL_ACCESS_TOKEN"),
-		APIKey:              os.Getenv("GANDI_KEY"),
+		APIKey:              os.Getenv("GANDI_KEY"), //nolint:staticcheck // SA1019: keep backward compat with deprecated key
 		SharingID:           os.Getenv("GANDI_SHARING_ID"),
 		Debug:               logging.IsDebugOrHigher(),
 	}
@@ -230,7 +230,7 @@ func updateRecord(values []string) {
 	config := config.Config{
 		APIURL:              os.Getenv("GANDI_URL"),
 		PersonalAccessToken: os.Getenv("GANDI_PERSONAL_ACCESS_TOKEN"),
-		APIKey:              os.Getenv("GANDI_KEY"),
+		APIKey:              os.Getenv("GANDI_KEY"), //nolint:staticcheck // SA1019: keep backward compat with deprecated key
 		SharingID:           os.Getenv("GANDI_SHARING_ID"),
 		Debug:               logging.IsDebugOrHigher(),
 	}
@@ -250,7 +250,7 @@ func checkRecordValuesOnAPI(state *terraform.State, expected []string) error {
 	config := config.Config{
 		APIURL:              os.Getenv("GANDI_URL"),
 		PersonalAccessToken: os.Getenv("GANDI_PERSONAL_ACCESS_TOKEN"),
-		APIKey:              os.Getenv("GANDI_KEY"),
+		APIKey:              os.Getenv("GANDI_KEY"), //nolint:staticcheck // SA1019: keep backward compat with deprecated key
 		SharingID:           os.Getenv("GANDI_SHARING_ID"),
 		Debug:               logging.IsDebugOrHigher(),
 	}
