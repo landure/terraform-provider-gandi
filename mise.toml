@@ -6,6 +6,7 @@ GANDI_PERSONAL_ACCESS_TOKEN = { required = "Set a Gandi personal access token (G
 [tools]
 go = "latest"
 "go:github.com/kisielk/errcheck" = "latest"
+"github:Dicklesworthstone/beads_rust" = "latest"
 prek = { version = "latest", postinstall = "prek install" }
 staticcheck = "latest"
 taplo = "latest"
