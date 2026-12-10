@@ -13,9 +13,8 @@ func TestAccDomain_basic(t *testing.T) {
 	domainName := fmt.Sprintf("terraform-provider-gandi-%s.com", id)
 	resourceName := fmt.Sprintf("terraform_provider_gandi_%s_com", id)
 	resource.Test(t, resource.TestCase{
-		IsUnitTest: true,
-		Providers:  testAccProviders,
-		PreCheck:   func() { testAccPreCheck(t) },
+		ProviderFactories: testAccProviderFactories,
+		PreCheck:          func() { testAccPreCheck(t) },
 		Steps: []resource.TestStep{
 			{
 				Config: testAccConfig(resourceName, domainName, ""),
@@ -36,9 +35,8 @@ func TestAccDomain_tags(t *testing.T) {
 	domainName := fmt.Sprintf("terraform-provider-gandi-%s.com", id)
 	resourceName := fmt.Sprintf("terraform_provider_gandi_%s_com", id)
 	resource.Test(t, resource.TestCase{
-		IsUnitTest: true,
-		Providers:  testAccProviders,
-		PreCheck:   func() { testAccPreCheck(t) },
+		ProviderFactories: testAccProviderFactories,
+		PreCheck:          func() { testAccPreCheck(t) },
 		Steps: []resource.TestStep{
 			{
 				Config: testAccConfig(resourceName, domainName, `tags = ["tag1"]`),

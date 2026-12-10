@@ -1,8 +1,9 @@
 package gandi
 
-import "time"
-
 import (
+	"context"
+	"time"
+
 	"github.com/go-gandi/go-gandi"
 	"github.com/go-gandi/go-gandi/certificate"
 	"github.com/go-gandi/go-gandi/config"
@@ -10,6 +11,7 @@ import (
 	"github.com/go-gandi/go-gandi/email"
 	"github.com/go-gandi/go-gandi/livedns"
 	"github.com/go-gandi/go-gandi/simplehosting"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/logging"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
@@ -78,7 +80,7 @@ func Provider() *schema.Provider {
 			"gandi_simplehosting_vhost":    resourceSimpleHostingVhost(),
 			"gandi_nameservers":            resourceNameservers(),
 		},
-		ConfigureFunc: getGandiClients,
+		ConfigureContextFunc: getGandiClients,
 	}
 }
 
@@ -90,27 +92,25 @@ type clients struct {
 	Certificate   *certificate.Certificate
 }
 
-func getGandiClients(d *schema.ResourceData) (interface{}, error) {
-	config := config.Config{
+func getGandiClients(_ context.Context, d *schema.ResourceData) (interface{}, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	timeoutSeconds := d.Get("timeout").(int)
+	cfg := config.Config{
 		APIURL:              d.Get("url").(string),
 		APIKey:              d.Get("key").(string),
 		PersonalAccessToken: d.Get("personal_access_token").(string),
 		SharingID:           d.Get("sharing_id").(string),
 		DryRun:              d.Get("dry_run").(bool),
 		Debug:               logging.IsDebugOrHigher(),
-		Timeout:             time.Duration(d.Get("timeout").(int)),
+		Timeout:             time.Duration(timeoutSeconds) * time.Second,
 	}
-	liveDNS := gandi.NewLiveDNSClient(config)
-	email := gandi.NewEmailClient(config)
-	domainClient := gandi.NewDomainClient(config)
-	simpleHostingClient := gandi.NewSimpleHostingClient(config)
-	certificateClient := gandi.NewCertificateClient(config)
 
 	return &clients{
-		Domain:        domainClient,
-		Email:         email,
-		LiveDNS:       liveDNS,
-		SimpleHosting: simpleHostingClient,
-		Certificate:   certificateClient,
-	}, nil
+		Domain:        gandi.NewDomainClient(cfg),
+		Email:         gandi.NewEmailClient(cfg),
+		LiveDNS:       gandi.NewLiveDNSClient(cfg),
+		SimpleHosting: gandi.NewSimpleHostingClient(cfg),
+		Certificate:   gandi.NewCertificateClient(cfg),
+	}, diags
 }

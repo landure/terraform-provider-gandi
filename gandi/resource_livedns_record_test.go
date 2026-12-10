@@ -17,9 +17,8 @@ import (
 
 func TestAccRecord_basic(t *testing.T) {
 	resource.Test(t, resource.TestCase{
-		IsUnitTest: true,
-		Providers:  testAccProviders,
-		PreCheck:   func() { testAccPreCheck(t) },
+		ProviderFactories: testAccProviderFactories,
+		PreCheck:          func() { testAccPreCheck(t) },
 		Steps: []resource.TestStep{
 			{
 				Config: testAccConfigRecord(),
@@ -65,9 +64,8 @@ func deleteRecord() {
 // When a resource is manually ressource, Terraform has to recreate it.
 func TestAccRecord_manually_removed(t *testing.T) {
 	resource.Test(t, resource.TestCase{
-		IsUnitTest: true,
-		Providers:  testAccProviders,
-		PreCheck:   func() { testAccPreCheck(t) },
+		ProviderFactories: testAccProviderFactories,
+		PreCheck:          func() { testAccPreCheck(t) },
 		Steps: []resource.TestStep{
 			{
 				Config: testAccConfigRecord(),
@@ -279,9 +277,8 @@ func checkRecordValuesOnAPI(state *terraform.State, expected []string) error {
 // - the record is deleted from the Terraform state and the manually added value should still exist on the API
 func TestAccRecord_mutable(t *testing.T) {
 	resource.Test(t, resource.TestCase{
-		IsUnitTest: true,
-		Providers:  testAccProviders,
-		PreCheck:   func() { testAccPreCheck(t) },
+		ProviderFactories: testAccProviderFactories,
+		PreCheck:          func() { testAccPreCheck(t) },
 		CheckDestroy: func(state *terraform.State) error {
 			return checkRecordValuesOnAPI(
 				state,

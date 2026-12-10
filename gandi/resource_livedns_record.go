@@ -1,12 +1,14 @@
 package gandi
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/go-gandi/go-gandi/types"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -14,14 +16,13 @@ const TXT = "TXT"
 
 func resourceLiveDNSRecord() *schema.Resource {
 	return &schema.Resource{
-		Create: resourceLiveDNSRecordCreate,
-		Read:   resourceLiveDNSRecordRead,
-		Update: resourceLiveDNSRecordUpdate,
-		Delete: resourceLiveDNSRecordDelete,
+		CreateContext: resourceLiveDNSRecordCreate,
+		ReadContext:   resourceLiveDNSRecordRead,
+		UpdateContext: resourceLiveDNSRecordUpdate,
+		DeleteContext: resourceLiveDNSRecordDelete,
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
 		},
-
 		Schema: map[string]*schema.Schema{
 			"zone": {
 				Type:        schema.TypeString,
@@ -81,19 +82,19 @@ func expandRecordID(id string) (zone, name, recordType string, err error) {
 	return
 }
 
-func createRecord(d *schema.ResourceData, meta interface{}, zoneUUID, name, recordType string, ttl int, values []string) error {
+func createRecord(ctx context.Context, d *schema.ResourceData, meta interface{}, zoneUUID, name, recordType string, ttl int, values []string) diag.Diagnostics {
 	client := meta.(*clients).LiveDNS
 
 	_, err := client.CreateDomainRecord(zoneUUID, name, recordType, ttl, values)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	calculatedID := fmt.Sprintf("%s/%s/%s", zoneUUID, name, recordType)
 	d.SetId(calculatedID)
-	return resourceLiveDNSRecordRead(d, meta)
+	return resourceLiveDNSRecordRead(ctx, d, meta)
 }
 
-func resourceLiveDNSRecordCreate(d *schema.ResourceData, meta interface{}) error {
+func resourceLiveDNSRecordCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	zoneUUID := d.Get("zone").(string)
 	name := d.Get("name").(string)
 	recordType := d.Get("type").(string)
@@ -111,50 +112,50 @@ func resourceLiveDNSRecordCreate(d *schema.ResourceData, meta interface{}) error
 	if recordType == TXT && mutable {
 		rec, err := client.GetDomainRecordByNameAndType(zoneUUID, name, recordType)
 		if err != nil {
-			return createRecord(d, meta, zoneUUID, name, recordType, ttl, values)
+			return createRecord(ctx, d, meta, zoneUUID, name, recordType, ttl, values)
 		}
 		values = append(values, rec.RrsetValues...)
 		_, err = client.UpdateDomainRecordByNameAndType(zoneUUID, name, recordType, ttl, values)
 		if err != nil {
-			return err
+			return diag.FromErr(err)
 		}
 	}
-	return createRecord(d, meta, zoneUUID, name, recordType, ttl, values)
+	return createRecord(ctx, d, meta, zoneUUID, name, recordType, ttl, values)
 }
 
-func resourceLiveDNSRecordRead(d *schema.ResourceData, meta interface{}) error {
+func resourceLiveDNSRecordRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).LiveDNS
 	zone, name, recordType, err := expandRecordID(d.Id())
 	mutable := d.Get("mutable").(bool)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 
 	record, err := client.GetDomainRecordByNameAndType(zone, name, recordType)
 
 	if err != nil {
-		requestError, ok := err.(*types.RequestError)
-		if ok && requestError.StatusCode == 404 {
+		var requestError *types.RequestError
+		if errors.As(err, &requestError) && requestError.StatusCode == 404 {
 			d.SetId("")
 			return nil
 		}
-		return err
+		return diag.FromErr(err)
 	}
 
 	if err = d.Set("zone", zone); err != nil {
-		return fmt.Errorf("failed to set zone for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set zone for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("name", record.RrsetName); err != nil {
-		return fmt.Errorf("failed to set name for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set name for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("type", record.RrsetType); err != nil {
-		return fmt.Errorf("failed to set type for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set type for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("ttl", record.RrsetTTL); err != nil {
-		return fmt.Errorf("failed to set ttl for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set ttl for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("href", record.RrsetHref); err != nil {
-		return fmt.Errorf("failed to set href for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set href for %s: %w", d.Id(), err))
 	}
 	if recordType == TXT && mutable {
 		// Keep only values that are both in terraform and in the api
@@ -166,22 +167,22 @@ func resourceLiveDNSRecordRead(d *schema.ResourceData, meta interface{}) error {
 
 		values := keepRecordsInApiAndTF(tfValues, record.RrsetValues)
 		if err = d.Set("values", values); err != nil {
-			return fmt.Errorf("failed to set the values for %s: %w", d.Id(), err)
+			return diag.FromErr(fmt.Errorf("failed to set the values for %s: %w", d.Id(), err))
 		}
 	} else {
 		if err = d.Set("values", record.RrsetValues); err != nil {
-			return fmt.Errorf("failed to set the values for %s: %w", d.Id(), err)
+			return diag.FromErr(fmt.Errorf("failed to set the values for %s: %w", d.Id(), err))
 		}
 	}
 
 	return nil
 }
 
-func resourceLiveDNSRecordUpdate(d *schema.ResourceData, meta interface{}) error {
+func resourceLiveDNSRecordUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).LiveDNS
 	zone, name, recordType, err := expandRecordID(d.Id())
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 
 	mutable := d.Get("mutable").(bool)
@@ -195,7 +196,7 @@ func resourceLiveDNSRecordUpdate(d *schema.ResourceData, meta interface{}) error
 	if recordType == TXT && mutable {
 		rec, err := client.GetDomainRecordByNameAndType(zone, name, recordType)
 		if err != nil {
-			return err
+			return diag.FromErr(err)
 		}
 
 		// get current state records
@@ -210,18 +211,18 @@ func resourceLiveDNSRecordUpdate(d *schema.ResourceData, meta interface{}) error
 
 	_, err = client.UpdateDomainRecordByNameAndType(zone, name, recordType, ttl, values)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
-	return resourceLiveDNSRecordRead(d, meta)
+	return resourceLiveDNSRecordRead(ctx, d, meta)
 }
 
-func resourceLiveDNSRecordDelete(d *schema.ResourceData, meta interface{}) error {
+func resourceLiveDNSRecordDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).LiveDNS
 	zone, name, recordType, err := expandRecordID(d.Id())
 	mutable := d.Get("mutable").(bool)
 
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 
 	if recordType == TXT && mutable {
@@ -231,7 +232,7 @@ func resourceLiveDNSRecordDelete(d *schema.ResourceData, meta interface{}) error
 
 		rec, err := client.GetDomainRecordByNameAndType(zoneUUID, name, recordType)
 		if err != nil {
-			return err
+			return diag.FromErr(err)
 		}
 
 		var values []string
@@ -245,7 +246,7 @@ func resourceLiveDNSRecordDelete(d *schema.ResourceData, meta interface{}) error
 		// otherwise we need to remove terraform managed records from the records list and update it
 		if areStringSlicesEqual(apiValuesWrappedWithQuotes, valuesListWrappedWithQuotes) {
 			if err = client.DeleteDomainRecord(zone, name, recordType); err != nil {
-				return err
+				return diag.FromErr(err)
 			}
 		} else {
 			var values []string = apiValuesWrappedWithQuotes
@@ -257,12 +258,12 @@ func resourceLiveDNSRecordDelete(d *schema.ResourceData, meta interface{}) error
 			}
 			_, err = client.UpdateDomainRecordByNameAndType(zoneUUID, name, recordType, ttl, values)
 			if err != nil {
-				return err
+				return diag.FromErr(err)
 			}
 		}
 	} else {
 		if err = client.DeleteDomainRecord(zone, name, recordType); err != nil {
-			return err
+			return diag.FromErr(err)
 		}
 	}
 
