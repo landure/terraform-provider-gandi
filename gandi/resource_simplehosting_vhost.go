@@ -15,7 +15,7 @@ import (
 func resourceSimpleHostingVhost() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: resourceSimpleHostingVhostCreate,
-		Read:          resourceSimpleHostingVhostRead,
+		ReadContext:   resourceSimpleHostingVhostRead,
 		DeleteContext: resourceSimpleHostingVhostDelete,
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
@@ -77,14 +77,14 @@ func freeCertificateCreate(d *schema.ResourceData, meta interface{}) error {
 	return nil
 }
 
-func freeCertificateDelete(d *schema.ResourceData, meta interface{}) (err error) {
+func freeCertificateDelete(d *schema.ResourceData, meta interface{}) error {
 	client := meta.(*clients).Certificate
 	certificateId := d.Get("certificate_id").(string)
 	if certificateId == "" {
 		return nil
 	}
-	_, err = client.DeleteCertificate(certificateId)
-	return
+	_, err := client.DeleteCertificate(certificateId)
+	return err
 }
 
 func resourceSimpleHostingVhostCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
@@ -151,26 +151,26 @@ func resourceSimpleHostingVhostCreate(ctx context.Context, d *schema.ResourceDat
 			return diag.FromErr(err)
 		}
 	}
-	return diag.FromErr(resourceSimpleHostingVhostRead(d, meta))
+	return resourceSimpleHostingVhostRead(ctx, d, meta)
 }
 
-func resourceSimpleHostingVhostRead(d *schema.ResourceData, meta interface{}) error {
+func resourceSimpleHostingVhostRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).SimpleHosting
 	instanceId := d.Get("instance_id").(string)
 	fqdn := d.Get("fqdn").(string)
 	found, err := client.GetVhost(instanceId, fqdn)
 
 	if err != nil {
-		return fmt.Errorf("unknown simplehosting vhost '%s' of instance '%s': %w", instanceId, fqdn, err)
+		return diag.FromErr(fmt.Errorf("unknown simplehosting vhost '%s' of instance '%s': %w", instanceId, fqdn, err))
 	}
 
 	d.SetId(found.FQDN)
 	if err = d.Set("linked_dns_zone_alteration", found.LinkedDNSZone.AllowAlteration); err != nil {
-		return fmt.Errorf("failed to set linked_dns_zone_alteration for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set linked_dns_zone_alteration for %s: %w", d.Id(), err))
 	}
 	if found.Application != nil {
 		if err = d.Set("application", found.Application.Name); err != nil {
-			return fmt.Errorf("failed to set application for %s: %w", d.Id(), err)
+			return diag.FromErr(fmt.Errorf("failed to set application for %s: %w", d.Id(), err))
 		}
 	}
 	return nil

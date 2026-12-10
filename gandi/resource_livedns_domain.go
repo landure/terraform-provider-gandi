@@ -1,7 +1,9 @@
 package gandi
 
 import (
+	"context"
 	"fmt"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"time"
 
 	"github.com/go-gandi/go-gandi/livedns"
@@ -10,10 +12,10 @@ import (
 
 func resourceLiveDNSDomain() *schema.Resource {
 	return &schema.Resource{
-		Create: resourceLiveDNSDomainCreate,
-		Read:   resourceLiveDNSDomainRead,
-		Update: resourceLiveDNSDomainUpdate,
-		Delete: resourceLiveDNSDomainDelete,
+		CreateContext: resourceLiveDNSDomainCreate,
+		ReadContext:   resourceLiveDNSDomainRead,
+		UpdateContext: resourceLiveDNSDomainUpdate,
+		DeleteContext: resourceLiveDNSDomainDelete,
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
 		},
@@ -43,7 +45,7 @@ func resourceLiveDNSDomain() *schema.Resource {
 	}
 }
 
-func resourceLiveDNSDomainCreate(d *schema.ResourceData, meta interface{}) error {
+func resourceLiveDNSDomainCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	soaTTL := 86400
 	name := d.Get("name").(string)
 	if ttl, ok := d.GetOk("ttl"); ok {
@@ -52,47 +54,47 @@ func resourceLiveDNSDomainCreate(d *schema.ResourceData, meta interface{}) error
 	client := meta.(*clients).LiveDNS
 	_, err := client.CreateDomain(name, soaTTL)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	d.SetId(name)
 	autosnap := d.Get("automatic_snapshots").(bool)
 	if _, err := client.UpdateDomain(name, livedns.UpdateDomainRequest{AutomaticSnapshots: &autosnap}); err != nil {
-		return fmt.Errorf("failed to enable automatic snapshots for %s: %w", name, err)
+		return diag.FromErr(fmt.Errorf("failed to enable automatic snapshots for %s: %w", name, err))
 	}
-	return resourceLiveDNSDomainRead(d, meta)
+	return resourceLiveDNSDomainRead(ctx, d, meta)
 }
 
-func resourceLiveDNSDomainRead(d *schema.ResourceData, meta interface{}) error {
+func resourceLiveDNSDomainRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).LiveDNS
 	zone, err := client.GetDomain(d.Id())
 	if err != nil {
 		d.SetId("")
-		return err
+		return diag.FromErr(err)
 	}
 	d.SetId(zone.FQDN)
 	if err = d.Set("name", zone.FQDN); err != nil {
-		return fmt.Errorf("failed to set name for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set name for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("automatic_snapshots", zone.AutomaticSnapshots); err != nil {
-		return fmt.Errorf("failed to set automatic_snapshots for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set automatic_snapshots for %s: %w", d.Id(), err))
 	}
 	return nil
 }
 
-func resourceLiveDNSDomainUpdate(d *schema.ResourceData, meta interface{}) error {
+func resourceLiveDNSDomainUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).LiveDNS
 	name := d.Get("name").(string)
 
 	if d.HasChange("automatic_snapshots") {
 		a := d.Get("automatic_snapshots").(bool)
 		if _, err := client.UpdateDomain(name, livedns.UpdateDomainRequest{AutomaticSnapshots: &a}); err != nil {
-			return fmt.Errorf("failed to enable automatic snapshots for %s: %w", name, err)
+			return diag.FromErr(fmt.Errorf("failed to enable automatic snapshots for %s: %w", name, err))
 		}
 	}
-	return resourceLiveDNSDomainRead(d, meta)
+	return resourceLiveDNSDomainRead(ctx, d, meta)
 }
 
-func resourceLiveDNSDomainDelete(d *schema.ResourceData, meta interface{}) error {
+func resourceLiveDNSDomainDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	d.SetId("")
 	return nil
 }

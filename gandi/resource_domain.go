@@ -14,9 +14,9 @@ import (
 func resourceDomain() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: resourceDomainCreate,
-		Read:          resourceDomainRead,
-		Update:        resourceDomainUpdate,
-		Delete:        resourceDomainDelete,
+		ReadContext:   resourceDomainRead,
+		UpdateContext: resourceDomainUpdate,
+		DeleteContext: resourceDomainDelete,
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
 		},
@@ -198,20 +198,20 @@ func resourceDomainCreate(ctx context.Context, d *schema.ResourceData, meta inte
 		}
 	}
 
-	return diag.FromErr(resourceDomainRead(d, meta))
+	return resourceDomainRead(ctx, d, meta)
 }
 
-func resourceDomainRead(d *schema.ResourceData, meta interface{}) error {
+func resourceDomainRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Domain
 	fqdn := d.Id()
 	response, err := client.GetDomain(fqdn)
 	if err != nil {
 		d.SetId("")
-		return err
+		return diag.FromErr(err)
 	}
 	d.SetId(response.FQDN)
 	if err = d.Set("name", response.FQDN); err != nil {
-		return fmt.Errorf("failed to set name for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set name for %s: %w", d.Id(), err))
 	}
 
 	// Nameservers are only set when livedns is not used. When
@@ -220,35 +220,35 @@ func resourceDomainRead(d *schema.ResourceData, meta interface{}) error {
 	livedns, err := client.GetLiveDNS(fqdn)
 	if err != nil {
 		d.SetId("")
-		return err
+		return diag.FromErr(err)
 	}
 	if livedns.Current != "livedns" {
 		if err = d.Set("nameservers", response.Nameservers); err != nil {
-			return fmt.Errorf("failed to set nameservers for %s: %w", d.Id(), err)
+			return diag.FromErr(fmt.Errorf("failed to set nameservers for %s: %w", d.Id(), err))
 		}
 	}
 	if err = d.Set("autorenew", response.AutoRenew.Enabled); err != nil {
-		return fmt.Errorf("failed to set autorenew for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set autorenew for %s: %w", d.Id(), err))
 	}
 	if response.Contacts != nil {
 		if response.Contacts.Owner != nil {
 			if err = d.Set("owner", flattenContact(response.Contacts.Owner)); err != nil {
-				return fmt.Errorf("failed to set the owner for %s: %w", d.Id(), err)
+				return diag.FromErr(fmt.Errorf("failed to set the owner for %s: %w", d.Id(), err))
 			}
 		}
 		if response.Contacts.Admin != nil {
 			if err = d.Set("admin", flattenContact(response.Contacts.Admin)); err != nil {
-				return fmt.Errorf("failed to set the admin for %s: %w", d.Id(), err)
+				return diag.FromErr(fmt.Errorf("failed to set the admin for %s: %w", d.Id(), err))
 			}
 		}
 		if response.Contacts.Billing != nil {
 			if err = d.Set("billing", flattenContact(response.Contacts.Billing)); err != nil {
-				return fmt.Errorf("failed to set the billing contact for %s: %w", d.Id(), err)
+				return diag.FromErr(fmt.Errorf("failed to set the billing contact for %s: %w", d.Id(), err))
 			}
 		}
 		if response.Contacts.Tech != nil {
 			if err = d.Set("tech", flattenContact(response.Contacts.Tech)); err != nil {
-				return fmt.Errorf("failed to set the tech contact for %s: %w", d.Id(), err)
+				return diag.FromErr(fmt.Errorf("failed to set the tech contact for %s: %w", d.Id(), err))
 			}
 		}
 	}
@@ -256,22 +256,22 @@ func resourceDomainRead(d *schema.ResourceData, meta interface{}) error {
 	tags, err := client.GetTags(fqdn)
 	if err != nil {
 		d.SetId("")
-		return err
+		return diag.FromErr(err)
 	}
 	if len(tags) != 0 {
 		if err = d.Set("tags", response.Tags); err != nil {
-			return fmt.Errorf("failed to set tags for %s: %w", d.Id(), err)
+			return diag.FromErr(fmt.Errorf("failed to set tags for %s: %w", d.Id(), err))
 		}
 	}
 
 	return nil
 }
 
-func resourceDomainUpdate(d *schema.ResourceData, meta interface{}) error {
+func resourceDomainUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Domain
 
 	if d.HasChanges("owner") {
-		return fmt.Errorf("domain owner contact update is currently not supported")
+		return diag.FromErr(fmt.Errorf("domain owner contact update is currently not supported"))
 	}
 
 	if d.HasChanges("admin", "tech", "billing") {
@@ -296,35 +296,35 @@ func resourceDomainUpdate(d *schema.ResourceData, meta interface{}) error {
 		}
 
 		if err := client.SetContacts(d.Get("name").(string), contacts); err != nil {
-			return err
+			return diag.FromErr(err)
 		}
 
 	}
 	if d.HasChange("autorenew") {
 		if err := client.SetAutoRenew(d.Get("name").(string), d.Get("autorenew").(bool)); err != nil {
-			return err
+			return diag.FromErr(err)
 		}
 	}
 
 	if d.HasChange("nameservers") {
 		ns := expandArray(d.Get("nameservers").([]interface{}))
 		if err := client.UpdateNameServers(d.Get("name").(string), ns); err != nil {
-			return err
+			return diag.FromErr(err)
 		}
 	}
 
 	if d.HasChange("tags") {
 		tags := expandArray(d.Get("tags").([]interface{}))
 		if err := client.SetTags(d.Get("name").(string), tags); err != nil {
-			return err
+			return diag.FromErr(err)
 		}
 	}
 
-	return resourceDomainRead(d, meta)
+	return resourceDomainRead(ctx, d, meta)
 }
 
 // The Gandi API doesn't presently support deleting domains
-func resourceDomainDelete(d *schema.ResourceData, _ interface{}) error {
+func resourceDomainDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	d.SetId("")
 	return nil
 }

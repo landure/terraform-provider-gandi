@@ -1,7 +1,9 @@
 package gandi
 
 import (
+	"context"
 	"fmt"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"sort"
 	"strings"
 
@@ -24,10 +26,10 @@ func resourceEmailForwarding() *schema.Resource {
 				Description: "Forwards to email addresses",
 			},
 		},
-		Create: resourceEmailForwardingCreate,
-		Delete: resourceEmailForwardingDelete,
-		Read:   resourceEmailForwardingRead,
-		Update: resourceEmailForwardingUpdate,
+		CreateContext: resourceEmailForwardingCreate,
+		DeleteContext: resourceEmailForwardingDelete,
+		ReadContext:   resourceEmailForwardingRead,
+		UpdateContext: resourceEmailForwardingUpdate,
 		Importer: &schema.ResourceImporter{
 			State: resourceEmailForwardingImport,
 		},
@@ -39,7 +41,7 @@ func splitID(id string) (source, domain string) {
 	return parts[0], parts[1]
 }
 
-func resourceEmailForwardingCreate(d *schema.ResourceData, meta interface{}) (err error) {
+func resourceEmailForwardingCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Email
 	source := d.Get("source").(string)
 	email, domain := splitID(source)
@@ -55,34 +57,34 @@ func resourceEmailForwardingCreate(d *schema.ResourceData, meta interface{}) (er
 		Destinations: destinations,
 	}
 
-	if err = client.CreateForward(domain, request); err != nil {
-		return
+	if err := client.CreateForward(domain, request); err != nil {
+		return diag.FromErr(err)
 	}
 
 	d.SetId(email + "@" + domain)
 
-	return resourceEmailForwardingRead(d, meta)
+	return resourceEmailForwardingRead(ctx, d, meta)
 }
 
-func resourceEmailForwardingRead(d *schema.ResourceData, meta interface{}) (err error) {
+func resourceEmailForwardingRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Email
 	source, domain := splitID(d.Id())
 
 	response, err := getEmailForwarding(domain, source, client)
 	if err != nil {
-		return
+		return diag.FromErr(err)
 	}
 
 	if err = d.Set("source", d.Id()); err != nil {
-		return fmt.Errorf("failed to set source for %s: %s", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set source for %s: %s", d.Id(), err))
 	}
 	if err = d.Set("destinations", response.Destinations); err != nil {
-		return fmt.Errorf("failed to set destination for %s: %s", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set destination for %s: %s", d.Id(), err))
 	}
-	return
+	return nil
 }
 
-func resourceEmailForwardingUpdate(d *schema.ResourceData, meta interface{}) (err error) {
+func resourceEmailForwardingUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Email
 	source, domain := splitID(d.Id())
 
@@ -95,59 +97,54 @@ func resourceEmailForwardingUpdate(d *schema.ResourceData, meta interface{}) (er
 		Destinations: destinations,
 	}
 
-	err = client.UpdateForward(domain, source, request)
-	if err != nil {
-		return
+	if err := client.UpdateForward(domain, source, request); err != nil {
+		return diag.FromErr(err)
 	}
-	return resourceEmailForwardingRead(d, meta)
+	return resourceEmailForwardingRead(ctx, d, meta)
 }
 
-func resourceEmailForwardingDelete(d *schema.ResourceData, meta interface{}) (err error) {
+func resourceEmailForwardingDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Email
 	source, domain := splitID(d.Id())
 
-	if err = client.DeleteForward(domain, source); err != nil {
-		return
+	if err := client.DeleteForward(domain, source); err != nil {
+		return diag.FromErr(err)
 	}
-	return
+	return nil
 }
 
-func resourceEmailForwardingImport(d *schema.ResourceData, meta interface{}) (data []*schema.ResourceData, err error) {
+func resourceEmailForwardingImport(d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
 	client := meta.(*clients).Email
 	source, domain := splitID(d.Id())
 
 	response, err := getEmailForwarding(domain, source, client)
 	if err != nil {
-		return
+		return nil, err
 	}
 
 	if err = d.Set("destinations", response.Destinations); err != nil {
 		return nil, fmt.Errorf("failed to set destinations for %s: %s", d.Id(), err)
 	}
 
-	data = []*schema.ResourceData{d}
-	return
+	return []*schema.ResourceData{d}, nil
 }
 
-func getEmailForwarding(domain string, source string, client *gandiemail.Email) (response gandiemail.GetForwardRequest, err error) {
+func getEmailForwarding(domain string, source string, client *gandiemail.Email) (gandiemail.GetForwardRequest, error) {
 	parameters := gandiemail.GetForwardQueryParameters{
 		Source: source,
 	}
 
 	forwards, err := client.GetForwardsWithQueryParameters(domain, parameters)
 	if err != nil {
-		return
+		return gandiemail.GetForwardRequest{}, err
 	}
 
 	for _, found := range forwards {
 		if found.Source == source {
-			response = found
-
-			sort.Strings(response.Destinations)
-			return
+			sort.Strings(found.Destinations)
+			return found, nil
 		}
 	}
 
-	err = fmt.Errorf("no forwarding found with source %s", source)
-	return
+	return gandiemail.GetForwardRequest{}, fmt.Errorf("no forwarding found with source %s", source)
 }

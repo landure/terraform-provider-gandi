@@ -55,7 +55,7 @@ func deleteRecord() {
 		"A")
 	// To make golangci-lint happy :/
 	if err != nil {
-		return
+		panic(err)
 	}
 }
 
@@ -242,7 +242,7 @@ func updateRecord(values []string) {
 		3600,
 		values)
 	if err != nil {
-		return
+		panic(err)
 	}
 }
 

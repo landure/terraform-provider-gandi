@@ -41,8 +41,8 @@ func resourceDNSSECKey() *schema.Resource {
 			},
 		},
 		CreateContext: resourceDNSSECKeyCreate,
-		Delete:        resourceDNSSECKeyDelete,
-		Read:          resourceDNSSECKeyRead,
+		DeleteContext: resourceDNSSECKeyDelete,
+		ReadContext:   resourceDNSSECKeyRead,
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
 		},
@@ -82,10 +82,10 @@ func resourceDNSSECKeyCreate(ctx context.Context, d *schema.ResourceData, meta i
 		return diag.FromErr(err)
 	}
 
-	return diag.FromErr(resourceDNSSECKeyRead(d, meta))
+	return resourceDNSSECKeyRead(ctx, d, meta)
 }
 
-func resourceDNSSECKeyRead(d *schema.ResourceData, meta interface{}) (err error) {
+func resourceDNSSECKeyRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Domain
 	resDomain := d.Get("domain").(string)
 	id := d.Id()
@@ -98,7 +98,7 @@ func resourceDNSSECKeyRead(d *schema.ResourceData, meta interface{}) (err error)
 
 	keys, err := client.ListDNSSECKeys(resDomain)
 	if err != nil {
-		return
+		return diag.FromErr(err)
 	}
 
 	var found domain.DNSSECKey
@@ -111,26 +111,25 @@ func resourceDNSSECKeyRead(d *schema.ResourceData, meta interface{}) (err error)
 		}
 	}
 	if !matchedKey {
-		err = fmt.Errorf("Cannot find DNSSEC key %s for domain %s", id, resDomain)
-		return
+		return diag.FromErr(fmt.Errorf("cannot find DNSSEC key %s for domain %s", id, resDomain))
 	}
 
 	if err = d.Set("algorithm", found.Algorithm); err != nil {
-		return fmt.Errorf("failed to set algorithm for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set algorithm for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("type", found.Type); err != nil {
-		return fmt.Errorf("failed to set type for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set type for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("public_key", found.PublicKey); err != nil {
-		return fmt.Errorf("failed to set public key for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set public key for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("domain", resDomain); err != nil {
-		return fmt.Errorf("failed to set domain for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set domain for %s: %w", d.Id(), err))
 	}
-	return
+	return nil
 }
 
-func resourceDNSSECKeyDelete(d *schema.ResourceData, meta interface{}) (err error) {
+func resourceDNSSECKeyDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Domain
 	domain := d.Get("domain").(string)
 	id := d.Id()
@@ -141,6 +140,8 @@ func resourceDNSSECKeyDelete(d *schema.ResourceData, meta interface{}) (err erro
 		d.SetId(id)
 	}
 
-	err = client.DeleteDNSSECKey(domain, id)
-	return
+	if err := client.DeleteDNSSECKey(domain, id); err != nil {
+		return diag.FromErr(err)
+	}
+	return nil
 }

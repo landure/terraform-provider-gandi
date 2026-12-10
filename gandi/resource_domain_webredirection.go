@@ -15,9 +15,9 @@ import (
 func resourceDomainWebRedirection() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: resourceDomainWebRedirectionCreate,
-		Read:          resourceDomainWebRedirectionRead,
-		Update:        resourceDomainWebRedirectionUpdate,
-		Delete:        resourceDomainWebRedirectionDelete,
+		ReadContext:   resourceDomainWebRedirectionRead,
+		UpdateContext: resourceDomainWebRedirectionUpdate,
+		DeleteContext: resourceDomainWebRedirectionDelete,
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
 		},
@@ -108,10 +108,10 @@ func resourceDomainWebRedirectionCreate(ctx context.Context, d *schema.ResourceD
 
 	d.SetId(hostname)
 
-	return diag.FromErr(resourceDomainWebRedirectionRead(d, meta))
+	return resourceDomainWebRedirectionRead(ctx, d, meta)
 }
 
-func resourceDomainWebRedirectionRead(d *schema.ResourceData, meta interface{}) error {
+func resourceDomainWebRedirectionRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Domain
 
 	var err error
@@ -120,46 +120,46 @@ func resourceDomainWebRedirectionRead(d *schema.ResourceData, meta interface{}) 
 	if domainname == "" {
 		domainname, err = extractDomain(hostname)
 		if err != nil {
-			return fmt.Errorf("failed to extract domain from hostname %q: %w", hostname, err)
+			return diag.FromErr(fmt.Errorf("failed to extract domain from hostname %q: %w", hostname, err))
 		}
 	}
 	if !strings.HasSuffix(hostname, domainname) {
-		return fmt.Errorf("the hostname %q does not end with the domain name %q", hostname, domainname)
+		return diag.FromErr(fmt.Errorf("the hostname %q does not end with the domain name %q", hostname, domainname))
 	}
 
 	response, err := client.GetWebRedirection(domainname, hostname)
 	if err != nil {
 		d.SetId("")
-		return fmt.Errorf("failed to get web redirection data for %s: %w", hostname, err)
+		return diag.FromErr(fmt.Errorf("failed to get web redirection data for %s: %w", hostname, err))
 	}
 
 	d.SetId(response.Host)
 	if err = d.Set("domain", domainname); err != nil {
-		return fmt.Errorf("failed to set domain for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set domain for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("host", response.Host); err != nil {
-		return fmt.Errorf("failed to set host for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set host for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("url", response.URL); err != nil {
-		return fmt.Errorf("failed to set url for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set url for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("protocol", response.Protocol); err != nil {
-		return fmt.Errorf("failed to set protocol for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set protocol for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("type", response.Type); err != nil {
-		return fmt.Errorf("failed to set type for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set type for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("cert_status", response.CertificateStatus); err != nil {
-		return fmt.Errorf("failed to set cert_status for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set cert_status for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("cert_uuid", response.CertificateUUID); err != nil {
-		return fmt.Errorf("failed to set cert_uuid for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set cert_uuid for %s: %w", d.Id(), err))
 	}
 
 	return nil
 }
 
-func resourceDomainWebRedirectionUpdate(d *schema.ResourceData, meta interface{}) error {
+func resourceDomainWebRedirectionUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Domain
 
 	domainname := d.Get("domain").(string)
@@ -174,20 +174,20 @@ func resourceDomainWebRedirectionUpdate(d *schema.ResourceData, meta interface{}
 
 	err := client.UpdateWebRedirection(domainname, hostname, request)
 	if err != nil {
-		return fmt.Errorf("failed to update web redirection for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to update web redirection for %s: %w", d.Id(), err))
 	}
 
-	return resourceDomainWebRedirectionRead(d, meta)
+	return resourceDomainWebRedirectionRead(ctx, d, meta)
 }
 
-func resourceDomainWebRedirectionDelete(d *schema.ResourceData, meta interface{}) error {
+func resourceDomainWebRedirectionDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Domain
 
 	domainname := d.Get("domain").(string)
 	hostname := d.Id()
 
 	if err := client.DeleteWebRedirection(domainname, hostname); err != nil {
-		return fmt.Errorf("failed to delete web redirection for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to delete web redirection for %s: %w", d.Id(), err))
 	}
 
 	d.SetId("")

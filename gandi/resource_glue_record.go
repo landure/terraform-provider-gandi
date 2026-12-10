@@ -15,7 +15,7 @@ import (
 func resourceGlueRecord() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: resourceGlueRecordCreate,
-		Read:          resourceGlueRecordRead,
+		ReadContext:   resourceGlueRecordRead,
 		UpdateContext: resourceGlueRecordUpdate,
 		DeleteContext: resourceGlueRecordDelete,
 		Importer: &schema.ResourceImporter{
@@ -85,45 +85,43 @@ func resourceGlueRecordCreate(ctx context.Context, d *schema.ResourceData, meta 
 	d.SetId(name)
 
 	return diag.FromErr(resource.RetryContext(ctx, d.Timeout(schema.TimeoutCreate), func() *resource.RetryError {
-		return resourceGlueRecordReadWithRetry(d, meta)
+		return resourceGlueRecordReadWithRetry(ctx, d, meta)
 	}))
 }
 
-func resourceGlueRecordRead(d *schema.ResourceData, meta interface{}) (err error) {
+func resourceGlueRecordRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Domain
 	resDomain := d.Get("zone").(string)
 
 	id := d.Id()
-	var found domain.GlueRecord
-	found, err = client.GetGlueRecord(resDomain, id)
+	found, err := client.GetGlueRecord(resDomain, id)
 	if err != nil {
-		return
+		return diag.FromErr(err)
 	}
 
 	if found.Name == "" {
-		err = fmt.Errorf("cannot find Glue Record %s for zone %s", id, resDomain)
-		return
+		return diag.FromErr(fmt.Errorf("cannot find Glue Record %s for zone %s", id, resDomain))
 	}
 
 	if err = d.Set("name", found.Name); err != nil {
-		return fmt.Errorf("failed to set name for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set name for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("href", found.Href); err != nil {
-		return fmt.Errorf("failed to set href for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set href for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("ips", found.IPs); err != nil {
-		return fmt.Errorf("failed to set ips for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set ips for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("fqdn", found.FQDN); err != nil {
-		return fmt.Errorf("failed to set fqdn for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set fqdn for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("fqdn_unicode", found.FQDNUnicode); err != nil {
-		return fmt.Errorf("failed to set fqdn unicode for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set fqdn unicode for %s: %w", d.Id(), err))
 	}
-	return
+	return nil
 }
 
-func resourceGlueRecordReadWithRetry(d *schema.ResourceData, meta interface{}) *resource.RetryError {
+func resourceGlueRecordReadWithRetry(ctx context.Context, d *schema.ResourceData, meta interface{}) *resource.RetryError {
 	client := meta.(*clients).Domain
 	resDomain := d.Get("zone").(string)
 	id := d.Id()
@@ -137,9 +135,8 @@ func resourceGlueRecordReadWithRetry(d *schema.ResourceData, meta interface{}) *
 		return resource.RetryableError(fmt.Errorf("expected glue record to be created but was not found"))
 	}
 
-	err = resourceGlueRecordRead(d, meta)
-	if err != nil {
-		return resource.NonRetryableError(err)
+	if diags := resourceGlueRecordRead(ctx, d, meta); diags.HasError() {
+		return resource.NonRetryableError(fmt.Errorf("error reading glue record: %s", diags[0].Summary))
 	}
 	return nil
 }
@@ -161,7 +158,7 @@ func resourceGlueRecordUpdate(ctx context.Context, d *schema.ResourceData, meta 
 		}
 	}
 	return diag.FromErr(resource.RetryContext(ctx, d.Timeout(schema.TimeoutCreate), func() *resource.RetryError {
-		return resourceGlueRecordReadWithRetry(d, meta)
+		return resourceGlueRecordReadWithRetry(ctx, d, meta)
 	}))
 }
 

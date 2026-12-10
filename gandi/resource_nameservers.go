@@ -15,9 +15,9 @@ import (
 func resourceNameservers() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: resourceNameserversCreate,
-		Read:          resourceNameserversRead,
+		ReadContext:   resourceNameserversRead,
 		UpdateContext: resourceNameserversUpdate,
-		Delete:        resourceNameserversDelete,
+		DeleteContext: resourceNameserversDelete,
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
 		},
@@ -55,22 +55,22 @@ func resourceNameserversCreate(ctx context.Context, d *schema.ResourceData, meta
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	return diag.FromErr(resourceNameserversRead(d, meta))
+	return resourceNameserversRead(ctx, d, meta)
 }
 
-func resourceNameserversRead(d *schema.ResourceData, meta interface{}) error {
+func resourceNameserversRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Domain
 	domain := d.Id()
 	nameservers, err := client.GetNameServers(domain)
 	if err != nil {
 		d.SetId("")
-		return err
+		return diag.FromErr(err)
 	}
 	if err = d.Set("domain", domain); err != nil {
-		return fmt.Errorf("failed to set domain name for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set domain name for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("nameservers", nameservers); err != nil {
-		return fmt.Errorf("failed to set nameservers for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set nameservers for %s: %w", d.Id(), err))
 	}
 	return nil
 }
@@ -91,19 +91,19 @@ func resourceNameserversUpdate(ctx context.Context, d *schema.ResourceData, meta
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	return diag.FromErr(resourceNameserversRead(d, meta))
+	return resourceNameserversRead(ctx, d, meta)
 }
 
 // resourceNameserversDelete deletes the nameservers resource and
 // re-enable the liveDNS nameserver on the domain, which is the
 // default domain configurtion.
-func resourceNameserversDelete(d *schema.ResourceData, meta interface{}) error {
+func resourceNameserversDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Domain
 	domain := d.Id()
 	// Removing nameservers consits of enabling livedns, which is
 	// the initial domain state.
 	if err := client.EnableLiveDNS(domain); err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	d.SetId("")
 	return nil

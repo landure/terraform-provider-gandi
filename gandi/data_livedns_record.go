@@ -1,7 +1,9 @@
 package gandi
 
 import (
+	"context"
 	"fmt"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"time"
 
 	"github.com/go-gandi/go-gandi/types"
@@ -10,7 +12,7 @@ import (
 
 func dataSourceLiveDNSRecord() *schema.Resource {
 	return &schema.Resource{
-		Read: dataSourceLiveDNSRecordRead,
+		ReadContext: dataSourceLiveDNSRecordRead,
 		Schema: map[string]*schema.Schema{
 			"zone": {
 				Type:        schema.TypeString,
@@ -48,7 +50,7 @@ func dataSourceLiveDNSRecord() *schema.Resource {
 	}
 }
 
-func dataSourceLiveDNSRecordRead(d *schema.ResourceData, meta interface{}) error {
+func dataSourceLiveDNSRecordRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).LiveDNS
 
 	zone := d.Get("zone").(string)
@@ -60,33 +62,33 @@ func dataSourceLiveDNSRecordRead(d *schema.ResourceData, meta interface{}) error
 	if err != nil {
 		requestError, ok := err.(*types.RequestError)
 		if ok && requestError.StatusCode == 404 {
-			return fmt.Errorf(
+			return diag.FromErr(fmt.Errorf(
 				"unknown '%s' '%s' record on domain '%s': %w",
-				recordType, name, zone, err)
+				recordType, name, zone, err))
 		}
 
-		return fmt.Errorf(
+		return diag.FromErr(fmt.Errorf(
 			"failed to fetch '%s' '%s' record on domain '%s': %w",
-			recordType, name, zone, err)
+			recordType, name, zone, err))
 	}
 
 	calculatedID := fmt.Sprintf("%s/%s/%s", zone, name, recordType)
 	d.SetId(calculatedID)
 
 	if err = d.Set("name", record.RrsetName); err != nil {
-		return fmt.Errorf("failed to set name for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set name for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("type", record.RrsetType); err != nil {
-		return fmt.Errorf("failed to set type for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set type for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("ttl", record.RrsetTTL); err != nil {
-		return fmt.Errorf("failed to set ttl for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set ttl for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("href", record.RrsetHref); err != nil {
-		return fmt.Errorf("failed to set href for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set href for %s: %w", d.Id(), err))
 	}
 	if err = d.Set("values", record.RrsetValues); err != nil {
-		return fmt.Errorf("failed to set the values for %s: %w", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set the values for %s: %w", d.Id(), err))
 	}
 
 	return nil

@@ -1,11 +1,13 @@
 package gandi
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"time"
 
 	"github.com/go-gandi/go-gandi/email"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -41,17 +43,17 @@ func resourceMailbox() *schema.Resource {
 				Description: "Aliases for email",
 			},
 		},
-		Create: resourceMailboxCreate,
-		Delete: resourceMailboxDelete,
-		Read:   resourceMailboxRead,
-		Update: resourceMailboxUpdate,
+		CreateContext: resourceMailboxCreate,
+		DeleteContext: resourceMailboxDelete,
+		ReadContext:   resourceMailboxRead,
+		UpdateContext: resourceMailboxUpdate,
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
 		},
 	}
 }
 
-func resourceMailboxCreate(d *schema.ResourceData, meta interface{}) (err error) {
+func resourceMailboxCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Email
 	domain := d.Get("domain").(string)
 	login := d.Get("login").(string)
@@ -69,9 +71,8 @@ func resourceMailboxCreate(d *schema.ResourceData, meta interface{}) (err error)
 		Password:    d.Get("password").(string),
 	}
 
-	err = client.CreateEmail(domain, request)
-	if err != nil {
-		return
+	if err := client.CreateEmail(domain, request); err != nil {
+		return diag.FromErr(err)
 	}
 
 	// Sent, got 202 response. What's now?
@@ -79,7 +80,7 @@ func resourceMailboxCreate(d *schema.ResourceData, meta interface{}) (err error)
 
 	boxes, err := client.ListMailboxes(domain)
 	if err != nil {
-		return
+		return diag.FromErr(err)
 	}
 
 	for _, b := range boxes {
@@ -89,43 +90,43 @@ func resourceMailboxCreate(d *schema.ResourceData, meta interface{}) (err error)
 		}
 	}
 
-	return resourceMailboxRead(d, meta)
+	return resourceMailboxRead(ctx, d, meta)
 }
 
-func resourceMailboxRead(d *schema.ResourceData, meta interface{}) (err error) {
+func resourceMailboxRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Email
 	domain := d.Get("domain").(string)
 
 	found, err := client.GetMailbox(domain, d.Id())
 	if err != nil {
-		return
+		return diag.FromErr(err)
 	}
 
 	if err = d.Set("address", found.Address); err != nil {
-		return fmt.Errorf("failed to set address for %s: %s", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set address for %s: %s", d.Id(), err))
 	}
 	if err = d.Set("aliases", found.Aliases); err != nil {
-		return fmt.Errorf("failed to set aliases for %s: %s", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set aliases for %s: %s", d.Id(), err))
 	}
 	if err = d.Set("domain", found.Domain); err != nil {
-		return fmt.Errorf("failed to set domain for %s: %s", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set domain for %s: %s", d.Id(), err))
 	}
 	if err = d.Set("href", found.Href); err != nil {
-		return fmt.Errorf("failed to set href for %s: %s", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set href for %s: %s", d.Id(), err))
 	}
 	if err = d.Set("quota_used", found.QuotaUsed); err != nil {
-		return fmt.Errorf("failed to set quota_used for %s: %s", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set quota_used for %s: %s", d.Id(), err))
 	}
 	if err = d.Set("login", found.Login); err != nil {
-		return fmt.Errorf("failed to set login for %s: %s", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set login for %s: %s", d.Id(), err))
 	}
 	if err = d.Set("mailbox_type", found.MailboxType); err != nil {
-		return fmt.Errorf("failed to set mailbox_type for %s: %s", d.Id(), err)
+		return diag.FromErr(fmt.Errorf("failed to set mailbox_type for %s: %s", d.Id(), err))
 	}
-	return
+	return nil
 }
 
-func resourceMailboxUpdate(d *schema.ResourceData, meta interface{}) (err error) {
+func resourceMailboxUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Email
 	domain := d.Get("domain").(string)
 
@@ -141,19 +142,19 @@ func resourceMailboxUpdate(d *schema.ResourceData, meta interface{}) (err error)
 		Password: d.Get("password").(string),
 	}
 
-	if err = client.UpdateEmail(domain, d.Id(), request); err != nil {
-		return
+	if err := client.UpdateEmail(domain, d.Id(), request); err != nil {
+		return diag.FromErr(err)
 	}
-	return
+	return nil
 }
 
-func resourceMailboxDelete(d *schema.ResourceData, meta interface{}) (err error) {
+func resourceMailboxDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*clients).Email
 	domain := d.Get("domain").(string)
 
-	if err = client.DeleteEmail(domain, d.Id()); err != nil {
-		return
+	if err := client.DeleteEmail(domain, d.Id()); err != nil {
+		return diag.FromErr(err)
 	}
 
-	return
+	return nil
 }
